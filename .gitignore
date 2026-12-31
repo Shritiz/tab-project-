@@ -3,3 +3,15 @@ TB-X505X_USR_S001149_2210181725_Q00015_ROW
 /firmware/stock/RomFiles/
 /backups/partitions/
 /firmware/custom/
+# Stock firmware archives and extracted ROM
+/firmware/stock/RomFiles/
+
+# Custom firmware, TWRP, Nura and bootloader images
+/firmware/custom/
+
+# Private device-specific partition backups
+/backups/partitions/
+
+# Accidental firmware image copies
+*.img
+*.img.partial
