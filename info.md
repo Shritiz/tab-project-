@@ -1,7 +1,13 @@
-=== DEVICE MODEL ===
+## DEVICE MODEL
+
+```text
 Lenovo TB-X505X
 TB-X505X
-=== PROCESSOR ===
+```
+
+## PROCESSOR
+
+```text
 msm8937
 arm64-v8a,armeabi-v7a,armeabi
 Processor       : AArch64 Processor rev 4 (aarch64)
@@ -42,19 +48,35 @@ CPU part        : 0xd03
 CPU revision    : 4
 
 Hardware        : Qualcomm Technologies, Inc SDM429
-=== KERNEL ===
+```
+
+## KERNEL
+
+```text
 Linux localhost 4.9.205-perf+ #1 SMP PREEMPT Tue Oct 18 17:52:58 CST 2022 aarch64
-=== MEMORY ===
+```
+
+## MEMORY
+
+```text
 MemTotal:        1908760 kB
 MemFree:           27960 kB
 MemAvailable:     890268 kB
 Buffers:           13408 kB
 Cached:           868900 kB
-=== FIRMWARE ===
+```
+
+## FIRMWARE
+
+```text
 Lenovo/TB-X505X/TB-X505X:10/QKQ1.191224.003/X505X_S001149_221018_ROW:user/release-keys
 TB-X505X_S001149_221018_ROW
 10
-=== PARTITIONS ===
+```
+
+## PARTITIONS
+
+```text
 total 0
 lrwxrwxrwx 1 root root 21 1974-05-15 06:12 DDR -> /dev/block/mmcblk0p17
 lrwxrwxrwx 1 root root 21 1974-05-15 06:12 aboot -> /dev/block/mmcblk0p22
@@ -114,8 +136,13 @@ lrwxrwxrwx 1 root root 21 1974-05-15 06:12 userdata -> /dev/block/mmcblk0p58
 lrwxrwxrwx 1 root root 21 1974-05-15 06:12 vbmeta -> /dev/block/mmcblk0p26
 lrwxrwxrwx 1 root root 21 1974-05-15 06:12 vbmetabak -> /dev/block/mmcblk0p27
 lrwxrwxrwx 1 root root 21 1974-05-15 06:12 vendor -> /dev/block/mmcblk0p32
-=== SYSTEM ARCHITECTURE ===
+```
+
+## SYSTEM ARCHITECTURE
+
+```text
 
 true
 
 29
+```
