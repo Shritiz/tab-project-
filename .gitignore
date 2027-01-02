@@ -15,3 +15,20 @@ TB-X505X_USR_S001149_2210181725_Q00015_ROW
 # Accidental firmware image copies
 *.img
 *.img.partial
+# Tabserver development resources
+!/tabserver-power/archives/tabserver-v*-source.zip
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# Private development backups
+/tabserver-power/checkpoints/
+/tabserver-power/rollback/
+/tabserver-power/stock-dtb/
+/tabserver-power/linux-7.1.3-r1/
+/tabserver-power/*.tar.gz
+
+# Temporary files
+*.tmp
+*.swp

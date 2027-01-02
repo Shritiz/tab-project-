@@ -1,0 +1,7 @@
+usage: pmbootstrap chroot [-h] [--add ADD] [--user]
+                          [--output {LOG,STDOUT,INTERACTIVE,TUI,NULL}]
+                          [--image] [--usb] [-x] [-i]
+                          [-r | -b [{ppc64le,x86,s390x,armhf,x86_64,riscv64,aarch64,device,loongarch64,armv7}]
+                          | -s SUFFIX]
+                          [command ...]
+pmbootstrap chroot: error: argument --output: invalid from_string value: 'STDOUT'

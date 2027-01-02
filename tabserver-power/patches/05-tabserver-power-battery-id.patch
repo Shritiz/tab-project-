@@ -1,0 +1,16 @@
+--- a/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
++++ b/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
+@@ -28,10 +28,11 @@
+ 			      <&pmi632_adc ADC5_USB_IN_V_16>,
+ 			      <&pmi632_adc ADC5_USB_IN_I>,
+ 			      <&pmi632_adc ADC5_VBAT_SNS>,
+-			      <&pmi632_adc ADC5_CHG_TEMP>;
++			      <&pmi632_adc ADC5_CHG_TEMP>,
++			      <&pmi632_adc ADC5_BAT_ID_100K_PU>;
+ 		io-channel-names = "bat_therm", "usb_voltage",
+ 				   "usb_current", "battery_voltage",
+-				   "charger_temp";
++				   "charger_temp", "battery_id";
+ 	};
+ 
+ 	chosen {

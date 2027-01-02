@@ -1,0 +1,64 @@
+--- ../v43-dev/tabserver_power.c	2027-01-01 19:46:06.000000000 +0530
++++ tabserver_power.c	2027-01-01 21:14:50.505624781 +0530
+@@ -52,6 +52,7 @@
+ #define JEITA_SOFT_COLD_REG 0x1096
+ #define JEITA_HARD_HOT_REG  0x1098
+ #define JEITA_HARD_COLD_REG 0x109a
++#include "monitor.h"
+ #define SAFETY_TIMER_REG    0x10a2
+ 
+ struct ts_safety_snapshot {
+@@ -61,7 +62,7 @@
+     bool sampled;
+     int therm_mv, batt_id_uv, charger_mc;
+     int charger_mode, charger_cfg2, chg_status1, power_path;
+-    int hot_comp, cold_comp, timer_raw;
++    int hot_comp, cold_comp, timer_raw, wd_cfg, wd_timeout;
+ };
+ 
+ struct tabserver_power {
+@@ -635,6 +636,9 @@
+     x.charger_cfg2 = safety_reg(map, CHARGER_CFG2_REG);
+     x.hot_comp = safety_reg(map, JEITA_HOT_COMP_REG);
+     x.cold_comp = safety_reg(map, JEITA_COLD_COMP_REG);
++    /* SMB5 reference MISC_BASE + 0x51 and +0x53. No watchdog servicing. */
++    x.wd_cfg = safety_reg(map, 0x1651);
++    x.wd_timeout = safety_reg(map, 0x1653);
+     x.timer_raw = safety_reg(map, SAFETY_TIMER_REG);
+     x.chg_status1 = safety_reg(map, CHG_STATUS1);
+     x.power_path = safety_reg(map, POWER_PATH);
+@@ -846,7 +850,7 @@
+     schedule_delayed_work(&op->notify_work,
+                           msecs_to_jiffies(3000));
+ 
+-    dev_info(dev, "V4.3 experimental read-only shadow safety monitoring\n");
++    dev_info(dev, "V4.4-pre4 experimental read-only shadow safety monitoring\n");
+     return 0;
+ 
+ release_pmic:
+@@ -1025,6 +1029,19 @@
+             in->jeita_raw, x.hot_comp, x.cold_comp,
+             in->soft_hot, in->soft_cold, in->hard_hot, in->hard_cold,
+             x.timer_raw);
++        n += sysfs_emit_at(buf, n,
++            "charger_phase=%s\nbattery_flow=%s\n"
++            "fast_charge_timer_config_minutes=%d\n"
++            "wd_cfg_raw=%d\nwd_timeout_raw=%d\n"
++            "wd_reads_ok=%d\nwd_on_plugin_bit=%d\n"
++            "wd_bark_irq_bit=%d\nwd_bite_disable_charge_bit=%d\n"
++            "wd_running=unknown\nwd_cutoff=unverified\n",
++            ts_charge_phase((f & TS_F_STALE) ? -1 : x.chg_status1),
++            ts_flow(!(f & TS_F_STALE) && in->current_ok, in->current_ua),
++            ts_timer_minutes(x.timer_raw), x.wd_cfg, x.wd_timeout,
++            x.wd_cfg >= 0 && x.wd_timeout >= 0,
++            ts_cfg_bit(x.wd_cfg, 1), ts_cfg_bit(x.wd_cfg, 6),
++            ts_cfg_bit(x.wd_timeout, 7));
+     }
+     for (i = 0; i < ARRAY_SIZE(reasons); i++)
+         if (f & reasons[i].bit)
+@@ -1065,4 +1082,4 @@
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Tabserver Project");
+ MODULE_DESCRIPTION("Lenovo TB-X505X read-only battery telemetry and shadow safety diagnostics");
+-MODULE_VERSION("4.3");
++MODULE_VERSION("4.4-pre4");

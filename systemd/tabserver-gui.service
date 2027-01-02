@@ -1,0 +1,21 @@
+[Unit]
+Description=Tabserver graphical environment
+BindsTo=tabserver-gui-vt.service
+After=tabserver-gui-vt.service systemd-user-sessions.service
+
+[Service]
+Type=exec
+User=tappu
+PAMName=login
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=7
+Environment=LIBSEAT_BACKEND=logind
+TTYPath=/dev/tty7
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/weston --backend=drm --renderer=pixman --drm-device=card0 --shell=desktop --socket=wayland-tabserver --idle-time=0 --no-config
+Restart=no
+RuntimeMaxSec=10min
+TimeoutStopSec=10s

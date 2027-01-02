@@ -1,0 +1,12 @@
+[Unit]
+Description=Tabserver GUI terminal management
+PartOf=tabserver-gui.service
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -ec 'test -c /dev/tty7; grep -qx tty1 /sys/class/tty/tty0/active; if systemctl is-active --quiet getty@tty7.service; then echo "TTY7 is occupied"; exit 1; fi; exec /usr/bin/chvt 7'
+ExecStop=/usr/bin/chvt 1
+TimeoutStartSec=15s
+TimeoutStopSec=15s

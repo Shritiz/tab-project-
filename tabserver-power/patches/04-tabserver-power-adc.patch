@@ -1,0 +1,19 @@
+--- a/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
++++ b/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
+@@ -24,8 +24,14 @@
+ 
+ 	tabserver-power {
+ 		compatible = "lenovo,tbx505x-tabserver-power";
+-		io-channels = <&pmi632_adc ADC5_BAT_THERM_100K_PU>;
+-		io-channel-names = "bat_therm";
++		io-channels = <&pmi632_adc ADC5_BAT_THERM_100K_PU>,
++			      <&pmi632_adc ADC5_USB_IN_V_16>,
++			      <&pmi632_adc ADC5_USB_IN_I>,
++			      <&pmi632_adc ADC5_VBAT_SNS>,
++			      <&pmi632_adc ADC5_CHG_TEMP>;
++		io-channel-names = "bat_therm", "usb_voltage",
++				   "usb_current", "battery_voltage",
++				   "charger_temp";
+ 	};
+ 
+ 	chosen {

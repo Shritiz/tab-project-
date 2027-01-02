@@ -1,0 +1,660 @@
+--- ../v44-pre5/tabserver_power.c	2027-01-01 21:36:51.333633931 +0530
++++ tabserver_power.c	2027-01-01 22:32:39.367002516 +0530
+@@ -55,7 +55,11 @@
+ #include "protection.h"
+ #define SAFETY_TIMER_REG    0x10a2
+ 
++#include "telemetry.h"
+ struct ts_safety_snapshot {
++    struct ts_input input;
++    unsigned long long id;
++    int status, charge, charger_ok;
+     struct ts_policy_input in;
+     s64 sampled_ms;
+     unsigned int flags;
+@@ -73,7 +77,7 @@
+     struct iio_channel *battery_v;
+     struct iio_channel *charger_temp;
+     struct iio_channel *battery_id;
+-    enum ts_profile active_profile;
++
+     struct mutex safety_lock;
+     struct ts_safety_snapshot safety;
+     struct power_supply *battery;
+@@ -120,48 +124,6 @@
+     return ret;
+ }
+ 
+-static int get_status(struct regmap *map, int *status)
+-{
+-    unsigned int state, error;
+-    int online, ret;
+-
+-    ret = get_online(map, &online);
+-    if (ret)
+-        return ret;
+-
+-    if (!online) {
+-        *status = POWER_SUPPLY_STATUS_DISCHARGING;
+-        return 0;
+-    }
+-
+-    ret = regmap_read(map, CHG_STATUS1, &state);
+-    if (ret)
+-        return ret;
+-
+-    ret = regmap_read(map, CHG_STATUS2, &error);
+-    if (ret)
+-        return ret;
+-
+-    if (error & BIT(1)) {
+-        *status = POWER_SUPPLY_STATUS_NOT_CHARGING;
+-        return 0;
+-    }
+-
+-    switch (state & 0x07) {
+-    case 1:
+-    case 2:
+-    case 3:
+-    case 4:
+-        *status = POWER_SUPPLY_STATUS_CHARGING;
+-        break;
+-    default:
+-        *status = POWER_SUPPLY_STATUS_NOT_CHARGING;
+-        break;
+-    }
+-
+-    return 0;
+-}
+-
+ 
+ /* ATL stock NTC nominal model: 10k at 25 C, beta 3435 K,
+  * 100k pull-up to 1.875 V. The IIO channel reports integer mV.
+@@ -198,214 +160,84 @@
+     return -ENODATA;
+ }
+ 
+-static int get_temperature(struct tabserver_power *op, int *temp)
+-{
+-    int mv, ret;
+-
+-    if (op->battery_id && READ_ONCE(op->active_profile) != TS_PROFILE_ATL)
+-        return -ENODATA;
+-
+-    ret = iio_read_channel_processed(op->therm, &mv);
+-    if (ret < 0)
+-        return ret;
+-    return thermistor_estimate(mv, temp);
+-}
+ 
+-static int get_usb_type(struct regmap *map, int *type)
++static int adc_read(struct iio_channel *channel, int *value)
+ {
+-    unsigned int stat, result;
+-    int ret;
+-
+-    *type = POWER_SUPPLY_USB_TYPE_UNKNOWN;
+-
+-    ret = regmap_read(map, APSD_STATUS_REG, &stat);
+-    if (ret)
+-        return ret;
+-
+-    if (!(stat & BIT(0)))
+-        return 0;
+-
+-    ret = regmap_read(map, APSD_RESULT_REG, &result);
+-    if (ret)
+-        return ret;
+-
+-    switch (result & 0x7f) {
+-    case BIT(0):
+-        *type = POWER_SUPPLY_USB_TYPE_SDP;
+-        break;
+-    case BIT(2):
+-        *type = POWER_SUPPLY_USB_TYPE_CDP;
+-        break;
+-    case BIT(3):
+-        *type = POWER_SUPPLY_USB_TYPE_DCP;
+-        break;
+-    default:
+-        break;
+-    }
++    int ret = iio_read_channel_processed(channel, value);
+ 
+-    return 0;
++    return ret < 0 ? ret : 0;
+ }
+ 
+-static int scaled_reg(struct regmap *map, unsigned int addr,
+-                      unsigned int max, int step, int offset,
+-                      int *value)
+-{
+-    unsigned int raw;
+-    int ret = regmap_read(map, addr, &raw);
+-
+-    if (ret)
+-        return ret;
+ 
+-    if (raw > max)
+-        return -ENODATA;
++static int snapshot_copy(struct tabserver_power *op, struct ts_safety_snapshot *x)
++{
++    s64 age;
+ 
+-    *value = offset + raw * step;
+-    return 0;
++    mutex_lock(&op->safety_lock);
++    *x = op->safety;
++    mutex_unlock(&op->safety_lock);
++    age = ktime_to_ms(ktime_get_boottime()) - x->sampled_ms;
++    return x->sampled && age >= 0 && age <= TS_STALE_MS;
+ }
+ 
+-static int adc_read(struct iio_channel *channel, int *value)
++static int source_type(const struct ts_input *p)
+ {
+-    int ret = iio_read_channel_processed(channel, value);
+-
+-    return ret < 0 ? ret : 0;
++    if (p->end_online != 1 || p->apsd < 0 || !(p->apsd & 1) || p->result < 0)
++        return POWER_SUPPLY_USB_TYPE_UNKNOWN;
++    switch (p->result & 127) {
++    case 1: return POWER_SUPPLY_USB_TYPE_SDP;
++    case 4: return POWER_SUPPLY_USB_TYPE_CDP;
++    case 8: return POWER_SUPPLY_USB_TYPE_DCP;
++    default: return POWER_SUPPLY_USB_TYPE_UNKNOWN;
++    }
+ }
+ 
+-static int get_property(struct power_supply *psy,
+-                        enum power_supply_property prop,
++static int get_property(struct power_supply *psy, enum power_supply_property prop,
+                         union power_supply_propval *val)
+ {
+     struct tabserver_power *op = power_supply_get_drvdata(psy);
+-    struct spmi_device *sdev = op->pmic;
+-    struct regmap *map;
+-    u16 raw;
+-    int ret = -ENODEV;
+-
+-    if (prop == POWER_SUPPLY_PROP_TEMP)
+-        return get_temperature(op, &val->intval);
++    struct ts_safety_snapshot x;
++    struct ts_input *p = &x.input;
++    bool usb = psy->desc->type == POWER_SUPPLY_TYPE_USB;
++    int v;
+ 
+     if (prop == POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN) {
+         val->intval = TABSERVER_DESIGN_UAH;
+         return 0;
+     }
+-
+-    if (prop == POWER_SUPPLY_PROP_POWER_NOW) {
+-        union power_supply_propval v, c;
+-
+-        ret = get_property(psy, POWER_SUPPLY_PROP_VOLTAGE_NOW, &v);
+-        if (ret)
+-            return ret;
+-
+-        ret = get_property(psy, POWER_SUPPLY_PROP_CURRENT_NOW, &c);
+-        if (ret)
+-            return ret;
+-
+-        val->intval = div_s64((s64)v.intval * c.intval, 1000000);
+-        return 0;
+-    }
+-
+-    if (psy->desc->type == POWER_SUPPLY_TYPE_USB) {
+-        if (prop == POWER_SUPPLY_PROP_VOLTAGE_NOW)
+-            return adc_read(op->usb_v, &val->intval);
+-
+-        if (prop == POWER_SUPPLY_PROP_CURRENT_NOW) {
+-            union power_supply_propval online;
+-
+-            ret = get_property(psy, POWER_SUPPLY_PROP_ONLINE, &online);
+-            if (ret)
+-                return ret;
+-
+-            if (!online.intval) {
+-                val->intval = 0;
+-                return 0;
+-            }
+-
+-            ret = adc_read(op->usb_i, &val->intval);
+-            if (ret)
+-                return ret;
+-
+-            if (val->intval < 0 || val->intval > 1200000)
+-                return -ENODATA;
+-
+-            val->intval = DIV_ROUND_CLOSEST(val->intval * 5, 2);
+-            return 0;
+-        }
+-    }
+-
+-    device_lock(&sdev->dev);
+-
+-    if (!sdev->dev.driver)
+-        goto out;
+-
+-    map = dev_get_regmap(&sdev->dev, NULL);
+-
+-    if (!map)
+-        goto out;
+-
++    if (!snapshot_copy(op, &x)) return -ENODATA;
+     switch (prop) {
+-    case POWER_SUPPLY_PROP_USB_TYPE:
+-        ret = get_online(map, &val->intval);
+-        if (!ret && val->intval)
+-            ret = get_usb_type(map, &val->intval);
+-        else if (!ret)
+-            val->intval = POWER_SUPPLY_USB_TYPE_UNKNOWN;
+-        break;
+-
+-    case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+-        ret = scaled_reg(map, ICL_STATUS_REG, 60, 50000, 0,
+-                         &val->intval);
+-        break;
+-
+-    case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT:
+-        ret = scaled_reg(map, FCC_CONFIG_REG, 60, 50000, 0,
+-                         &val->intval);
+-        break;
+-
++    case POWER_SUPPLY_PROP_ONLINE: v = x.in.online; break;
++    case POWER_SUPPLY_PROP_STATUS: v = x.status; break;
++    case POWER_SUPPLY_PROP_USB_TYPE: v = source_type(p); break;
++    case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT: v = p->settled; break;
++    case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT: v = ts_limit(x.in.fcc_raw); break;
+     case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE:
+-        ret = scaled_reg(map, FV_CONFIG_REG, 120, 10000, 3600000,
+-                         &val->intval);
+-        break;
+-
+-    case POWER_SUPPLY_PROP_STATUS:
+-        ret = get_status(map, &val->intval);
+-        break;
+-
+-    case POWER_SUPPLY_PROP_ONLINE:
+-        ret = get_online(map, &val->intval);
+-        break;
+-
+-    case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+-        ret = read16(map, QG_VOLTAGE, &raw);
+-        if (!ret) {
+-            val->intval = div_u64((u64)raw * 194637, 1000);
+-
+-            if (val->intval < 2500000 ||
+-                val->intval > 4600000)
+-                ret = -ENODATA;
+-        }
++        if (x.in.fv_raw < 0 || x.in.fv_raw > 120) return -ENODATA;
++        v = 3600000 + 10000*x.in.fv_raw;
+         break;
+-
++    case POWER_SUPPLY_PROP_TEMP:
++        if (!x.in.temp_ok) return -ENODATA;
++        val->intval = x.in.temp_dc;
++        return 0;
+     case POWER_SUPPLY_PROP_CURRENT_NOW:
+-        ret = read16(map, QG_CURRENT, &raw);
+-        if (!ret) {
+-            if (raw == 0x8000)
+-                ret = -ENODATA;
+-            else
+-                val->intval =
+-                    -(int)div_s64((s64)(s16)raw * 152588, 1000);
+-        }
+-        break;
+-
+-    default:
+-        ret = -EINVAL;
+-        break;
++    case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++    case POWER_SUPPLY_PROP_POWER_NOW:
++        if (!(usb ? p->usb_ok : p->battery_ok)) return -ENODATA;
++        if (prop == POWER_SUPPLY_PROP_CURRENT_NOW)
++            val->intval = usb ? p->ua : x.in.current_ua;
++        else if (prop == POWER_SUPPLY_PROP_VOLTAGE_NOW)
++            val->intval = usb ? p->uv : x.in.qg_uv;
++        else
++            val->intval = usb ? p->usb_uw : p->battery_uw;
++        return 0;
++    default: return -EINVAL;
+     }
+-
+-out:
+-    device_unlock(&sdev->dev);
+-    return ret;
++    if (v < 0) return -ENODATA;
++    val->intval = v;
++    return 0;
+ }
+ 
+-
+ static int profile_voltage(bool second, int row, int temp)
+ {
+     const int *temps = second ? v2_temps : v1_temps;
+@@ -459,18 +291,20 @@
+     WRITE_ONCE(op->est_charge_uah, -1);
+ }
+ 
+-static void update_soc(struct tabserver_power *op)
++static void update_soc(struct tabserver_power *op, struct ts_safety_snapshot *snap)
+ {
+     union power_supply_propval v, c, t, st;
+     int independent, corrected, a, b, i, j, x;
+     s64 now, dt;
+ 
+-    if (get_property(op->battery, POWER_SUPPLY_PROP_VOLTAGE_NOW, &v) ||
+-        get_property(op->battery, POWER_SUPPLY_PROP_CURRENT_NOW, &c) ||
+-        get_temperature(op, &t.intval) ||
+-        get_property(op->battery, POWER_SUPPLY_PROP_STATUS, &st) ||
+-        adc_read(op->battery_v, &independent))
++    if (!snap->input.battery_ok || !snap->in.temp_ok ||
++        !snap->in.adc_ok || snap->status < 0 || snap->input.duration > 250)
+         goto invalid;
++    v.intval = snap->in.qg_uv;
++    c.intval = snap->in.current_ua;
++    t.intval = snap->in.temp_dc;
++    st.intval = snap->status;
++    independent = snap->in.adc_uv;
+ 
+     if (abs(c.intval) > 6000000 ||
+         abs(v.intval - independent) > 150000 ||
+@@ -573,7 +407,9 @@
+ {
+     struct ts_safety_snapshot x = {};
+     struct ts_policy_input *in = &x.in;
+-    union power_supply_propval val;
++    struct ts_input *p = &x.input;
++    int sense;
++    u16 raw;
+     struct regmap *map;
+     bool charger_temp_ok;
+ 
+@@ -583,10 +419,35 @@
+     x.batt_id_uv = -1;
+     x.charger_mc = -1;
+ 
+-    in->v_ok = !get_property(op->battery, POWER_SUPPLY_PROP_VOLTAGE_NOW, &val);
+-    in->qg_uv = in->v_ok ? val.intval : -1;
+-    in->current_ok = !get_property(op->battery, POWER_SUPPLY_PROP_CURRENT_NOW, &val);
+-    in->current_ua = in->current_ok ? val.intval : 0;
++    p->start_online = -1;
++    device_lock(&op->pmic->dev);
++    map = op->pmic->dev.driver ? dev_get_regmap(&op->pmic->dev, NULL) : NULL;
++    if (map) get_online(map, &p->start_online);
++    device_unlock(&op->pmic->dev);
++    p->uv = p->ua = -1;
++    if (!adc_read(op->usb_v, &p->uv) && p->uv >= 0 && p->uv <= 20000000) {
++        if (p->start_online == 0)
++            p->ua = 0;
++        else if (p->start_online == 1 && !adc_read(op->usb_i, &sense) &&
++                 sense >= 0 && sense <= 1200000)
++            p->ua = DIV_ROUND_CLOSEST(sense * 5, 2);
++    } else {
++        p->uv = -1;
++    }
++    in->qg_uv = -1;
++    device_lock(&op->pmic->dev);
++    map = op->pmic->dev.driver ? dev_get_regmap(&op->pmic->dev, NULL) : NULL;
++    if (map && !read16(map, QG_VOLTAGE, &raw)) {
++        in->qg_uv = div_u64((u64)raw * 194637, 1000);
++        in->v_ok = in->qg_uv >= 2500000 && in->qg_uv <= 4600000;
++    }
++    if (map && !read16(map, QG_CURRENT, &raw) && raw != 0x8000) {
++        in->current_ua = -(int)div_s64((s64)(s16)raw * 152588, 1000);
++        in->current_ok = 1;
++    }
++    device_unlock(&op->pmic->dev);
++    p->battery_ok = in->v_ok && in->current_ok;
++    if (p->battery_ok) p->battery_uw = ts_power(in->qg_uv, in->current_ua);
+     in->adc_ok = !adc_read(op->battery_v, &in->adc_uv);
+     if (!in->adc_ok)
+         in->adc_uv = -1;
+@@ -608,7 +469,7 @@
+         }
+     }
+ 
+-    WRITE_ONCE(op->active_profile, in->profile);
++
+ 
+     /* V4.2 SOC and temperature model is ATL only. Do not publish
+      * a valid SOC when an available battery ID disagrees. */
+@@ -617,7 +478,7 @@
+         in->temp_ok = 0;
+         invalidate_estimate(op);
+     }
+-    in->soc_cp = READ_ONCE(op->est_soc_cp);
++
+ 
+     device_lock(&op->pmic->dev);
+     map = op->pmic->dev.driver ?
+@@ -641,6 +502,11 @@
+     x.wd_timeout = safety_reg(map, 0x1653);
+     x.timer_raw = safety_reg(map, SAFETY_TIMER_REG);
+     x.chg_status1 = safety_reg(map, CHG_STATUS1);
++    p->programmed = ts_limit(safety_reg(map, ICL_CONFIG_REG));
++    p->settled = ts_limit(safety_reg(map, ICL_STATUS_REG));
++    p->apsd = safety_reg(map, APSD_STATUS_REG);
++    p->result = safety_reg(map, APSD_RESULT_REG);
++    p->aicl = safety_reg(map, AICL_STATUS_REG);
+     x.power_path = safety_reg(map, POWER_PATH);
+     device_unlock(&op->pmic->dev);
+ 
+@@ -653,9 +519,27 @@
+         x.charger_cfg2 >= 0 && x.hot_comp >= 0 && x.cold_comp >= 0 &&
+         x.timer_raw >= 0 && x.chg_status1 >= 0 && x.power_path >= 0 &&
+         charger_temp_ok && x.charger_mc >= -40000 && x.charger_mc <= 150000;
++    p->end_online = in->online;
++    p->duration = ktime_to_ms(ktime_get_boottime()) - x.sampled_ms;
++    p->usb_ok = p->ua >= 0 && p->uv >= 0 &&
++        (p->start_online == 0 || p->uv > 0);
++    if (p->usb_ok) p->usb_uw = ts_power(p->uv,p->ua);
++    x.status = -1;
++    if (in->online == 0) x.status = POWER_SUPPLY_STATUS_DISCHARGING;
++    else if (in->online == 1 && in->status2 >= 0 && x.chg_status1 >= 0)
++        x.status = !(in->status2 & BIT(1)) && (x.chg_status1 & 7) >= 1 &&
++            (x.chg_status1 & 7) <= 4 ? POWER_SUPPLY_STATUS_CHARGING :
++            POWER_SUPPLY_STATUS_NOT_CHARGING;
++    update_soc(op, &x);
++    in->soc_cp = READ_ONCE(op->est_soc_cp);
++    x.charge = READ_ONCE(op->est_charge_uah);
++    x.charger_ok = charger_temp_ok && x.charger_mc >= -40000 && x.charger_mc <= 150000;
+     x.flags = ts_policy_flags(in);
+ 
+     mutex_lock(&op->safety_lock);
++    x.id = op->safety.id + 1;
++    ts_review(p, &op->safety.input);
++    if (p->start_online != p->end_online) p->usb_ok = 0;
+     op->safety = x;
+     mutex_unlock(&op->safety_lock);
+ }
+@@ -670,6 +554,7 @@
+     bool changed = false;
+     bool valid;
+ 
++    collect_safety(op);
+     if (!get_property(op->usb, POWER_SUPPLY_PROP_ONLINE, &val)) {
+         if (val.intval != op->last_online) {
+             op->last_online = val.intval;
+@@ -685,7 +570,7 @@
+         }
+     }
+ 
+-    valid = !get_temperature(op, &val.intval);
++    valid = !get_property(op->battery, POWER_SUPPLY_PROP_TEMP, &val);
+ 
+     if (valid != op->last_temp_valid ||
+         (valid && abs(val.intval - op->last_temp) >= 10)) {
+@@ -695,8 +580,7 @@
+         changed = true;
+     }
+ 
+-    update_soc(op);
+-    collect_safety(op);
++
+ 
+     if (changed)
+         power_supply_changed(op->battery);
+@@ -829,6 +713,7 @@
+         goto release_pmic;
+     }
+ 
++    collect_safety(op);
+     cfg.drv_data = op;
+ 
+     op->battery = power_supply_register(dev, &battery_desc, &cfg);
+@@ -850,7 +735,7 @@
+     schedule_delayed_work(&op->notify_work,
+                           msecs_to_jiffies(3000));
+ 
+-    dev_info(dev, "V4.4-pre5 experimental read-only shadow safety monitoring\n");
++    dev_info(dev, "V4.4-pre6 experimental read-only shadow safety monitoring\n");
+     return 0;
+ 
+ release_pmic:
+@@ -871,44 +756,17 @@
+ }
+ 
+ 
+-static int diagnostic_reg(struct tabserver_power *op, unsigned int addr)
+-{
+-    struct regmap *map;
+-    unsigned int value;
+-    int ret = -ENODEV;
+-
+-    device_lock(&op->pmic->dev);
+-
+-    map = op->pmic->dev.driver ?
+-          dev_get_regmap(&op->pmic->dev, NULL) : NULL;
+-
+-    if (map)
+-        ret = regmap_read(map, addr, &value);
+-
+-    device_unlock(&op->pmic->dev);
+-
+-    return ret ? -1 : (int)value;
+-}
+ 
+ static ssize_t diagnostics_show(struct device *dev,
+                                 struct device_attribute *attr,
+                                 char *buf)
+ {
+     struct tabserver_power *op = dev_get_drvdata(dev);
+-    int adc_uv = -1, chg_mc = -1;
+-    int config, settled;
+-
+-    if (adc_read(op->battery_v, &adc_uv))
+-        adc_uv = -1;
+-
+-    if (adc_read(op->charger_temp, &chg_mc))
+-        chg_mc = -1;
+-
+-    config = diagnostic_reg(op, ICL_CONFIG_REG);
+-    settled = diagnostic_reg(op, ICL_STATUS_REG);
++    struct ts_safety_snapshot x;
++    if (!snapshot_copy(op, &x)) return -ENODATA;
+ 
+     return sysfs_emit(buf,
+-        "soc_estimate_centipercent=%d\n"
++        "snapshot_id=%llu\nsoc_estimate_centipercent=%d\n"
+         "charge_estimate_uah=%d\n"
+         "battery_adc_uv=%d\n"
+         "charger_temp_mC=%d\n"
+@@ -917,15 +775,9 @@
+         "apsd_status_raw=%d\n"
+         "apsd_result_raw=%d\n"
+         "aicl_status_raw=%d\n",
+-        READ_ONCE(op->est_soc_cp),
+-        READ_ONCE(op->est_charge_uah),
+-        adc_uv,
+-        chg_mc,
+-        config >= 0 && config <= 60 ? config * 50000 : -1,
+-        settled >= 0 && settled <= 60 ? settled * 50000 : -1,
+-        diagnostic_reg(op, APSD_STATUS_REG),
+-        diagnostic_reg(op, APSD_RESULT_REG),
+-        diagnostic_reg(op, AICL_STATUS_REG));
++        x.id, x.in.soc_cp, x.charge, x.in.adc_uv, x.charger_mc,
++        x.input.programmed, x.input.settled, x.input.apsd,
++        x.input.result, x.input.aicl);
+ }
+ 
+ static const char *ts_profile_name(enum ts_profile p)
+@@ -990,6 +842,7 @@
+     x = op->safety;
+     mutex_unlock(&op->safety_lock);
+     age = ktime_to_ms(ktime_get_boottime()) - x.sampled_ms;
++    n += sysfs_emit_at(buf, n, "snapshot_id=%llu\n", x.id);
+     f = x.flags;
+     if (!x.sampled || age < 0 || age > TS_STALE_MS)
+         f |= TS_F_STALE;
+@@ -1066,12 +919,60 @@
+     return n;
+ }
+ 
++static ssize_t telemetry_show(struct device *dev, struct device_attribute *attr,
++                              char *buf)
++{
++    struct tabserver_power *op = dev_get_drvdata(dev);
++    struct ts_safety_snapshot x;
++    struct ts_input *p = &x.input;
++    int fresh = snapshot_copy(op, &x);
++    s64 age = ktime_to_ms(ktime_get_boottime()) - x.sampled_ms;
++    int ok = fresh && p->valid && !p->transition && !p->mismatch;
++    int n;
++
++    n = sysfs_emit(buf,
++        "snapshot_version=1\nsnapshot_id=%llu\nsnapshot_timestamp_ms=%lld\n"
++        "snapshot_duration_ms=%d\nsnapshot_age_ms=%lld\nsample_fresh=%d\n"
++        "measurement_quality=%s\npower_balance_valid=%d\n"
++        "usb_online=%d\nusb_start_online=%d\nusb_valid=%d\nbattery_valid=%d\n"
++        "battery_temp_valid=%d\ncharger_temp_valid=%d\n"
++        "input_current_programmed_ua=%d\ninput_current_settled_ua=%d\n"
++        "apsd_status_raw=%d\napsd_result_raw=%d\naicl_status_raw=%d\n"
++        "soft_ilimit_bit=%d\naicl_done_bit=%d\n"
++        "input_transition_detected=%d\nnegative_balance=%d\n"
++        "transitions=%u\nconnects=%u\ndisconnects=%u\ninvalid_cycles=%u\n"
++        "online_min_uv=%d\nonline_max_uv=%d\nsoc_estimate_centipercent=%d\n"
++        "policy_flags_raw=0x%08x\ncharging_control_available=0\nhardware_validation=unverified\n",
++        x.id, (long long)x.sampled_ms, p->duration, (long long)age, fresh,
++        ts_quality(p, fresh), ok, p->end_online, p->start_online,
++        p->usb_ok, p->battery_ok, x.in.temp_ok, x.charger_ok,
++        p->programmed, p->settled, p->apsd, p->result, p->aicl,
++        ts_cfg_bit(p->aicl, 6), ts_cfg_bit(p->aicl, 0),
++        p->transition, p->mismatch, p->transitions, p->connects,
++        p->disconnects, p->gaps, p->low_uv, p->high_uv, x.in.soc_cp, x.flags);
++    if (p->usb_ok)
++        n += sysfs_emit_at(buf, n, "usb_voltage_uv=%d\nusb_current_ua=%d\nusb_power_uw=%d\n",
++                           p->uv, p->ua, p->usb_uw);
++    if (p->battery_ok)
++        n += sysfs_emit_at(buf, n, "battery_voltage_uv=%d\nbattery_current_ua=%d\nbattery_power_uw=%d\n",
++                           x.in.qg_uv, x.in.current_ua, p->battery_uw);
++    if (x.in.temp_ok)
++        n += sysfs_emit_at(buf, n, "battery_temp_dc=%d\n", x.in.temp_dc);
++    if (x.charger_ok)
++        n += sysfs_emit_at(buf, n, "charger_temp_mc=%d\n", x.charger_mc);
++    if (ok)
++        n += sysfs_emit_at(buf, n, "system_and_losses_uw=%d\n", p->residual);
++    return n;
++}
++static DEVICE_ATTR_RO(telemetry);
++
+ static DEVICE_ATTR_RO(safety);
+ static DEVICE_ATTR_RO(diagnostics);
+ 
+ static struct attribute *tabserver_power_attrs[] = {
+     &dev_attr_diagnostics.attr,
+     &dev_attr_safety.attr,
++    &dev_attr_telemetry.attr,
+     NULL,
+ };
+ 
+@@ -1099,4 +1000,4 @@
+ MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Tabserver Project");
+ MODULE_DESCRIPTION("Lenovo TB-X505X read-only battery telemetry and shadow safety diagnostics");
+-MODULE_VERSION("4.4-pre5");
++MODULE_VERSION("4.4-pre6");

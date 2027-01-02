@@ -1,0 +1,5 @@
+# Tabserver 4.4-pre4 | Source review and build only
+Derived from the saved 4.3 archive. See changes.diff and monitor.h. Build in a fresh module directory with the same kernel build tree as 4.3. Copy Makefile, tabserver_power.c and all three headers. Keep the deployed module unchanged.
+The safety snapshot adds two proposed configuration reads per poll from the PMI632 regmap, using SMB5 reference 71cf4ceb6bad23587670167fc7b70f3f8828e3f6. Review exact revision and read semantics before device testing. No watchdog servicing or control writes added.
+Raw fields are cached. Require sample_fresh=1 and wd_reads_ok=1 before interpreting watchdog bits. -1 means unavailable for new numeric readings. Existing sample_reads_ok excludes these optional reads. Timer minutes decode configuration only. Direction uses signed sample without a deadband. Phase and flow become unknown on stale data. No new policy thresholds or changes to the original decision logic. Never infer a working cutoff from these fields.
+Host tests cover policy and decoder helpers only. Kernel build and hardware behavior untested. Health, capacity publication and thermal policy changes deferred.

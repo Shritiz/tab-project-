@@ -1,0 +1,10 @@
+snapshot_id=10
+soc_estimate_centipercent=6860
+charge_estimate_uah=3327385
+battery_adc_uv=4196172
+charger_temp_mC=26068
+input_current_programmed_ua=1500000
+input_current_settled_ua=1000000
+apsd_status_raw=1
+apsd_result_raw=2
+aicl_status_raw=32

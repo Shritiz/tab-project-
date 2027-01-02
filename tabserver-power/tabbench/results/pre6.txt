@@ -1,0 +1,311 @@
+=== INITIAL TELEMETRY ===
+snapshot_version=1
+snapshot_id=1
+snapshot_timestamp_ms=8254061
+snapshot_duration_ms=5
+snapshot_age_ms=14
+sample_fresh=1
+measurement_quality=valid
+power_balance_valid=1
+usb_online=1
+usb_start_online=1
+usb_valid=1
+battery_valid=1
+battery_temp_valid=1
+charger_temp_valid=1
+input_current_programmed_ua=1500000
+input_current_settled_ua=1000000
+apsd_status_raw=1
+apsd_result_raw=2
+aicl_status_raw=32
+soft_ilimit_bit=0
+aicl_done_bit=0
+input_transition_detected=0
+negative_balance=0
+transitions=0
+connects=0
+disconnects=0
+invalid_cycles=0
+online_min_uv=4393072
+online_max_uv=4393072
+soc_estimate_centipercent=-1
+policy_flags_raw=0x00880000
+charging_control_available=0
+hardware_validation=unverified
+usb_voltage_uv=4393072
+usb_current_ua=958585
+usb_power_uw=4211132
+battery_voltage_uv=4200461
+battery_current_ua=462646
+battery_power_uw=1943326
+battery_temp_dc=214
+charger_temp_mc=26133
+system_and_losses_uw=2267806
+=== WAITING FOR INITIALIZATION ===
+=== COMPLETE TELEMETRY ===
+snapshot_version=1
+snapshot_id=10
+snapshot_timestamp_ms=8282715
+snapshot_duration_ms=5
+snapshot_age_ms=1365
+sample_fresh=1
+measurement_quality=valid
+power_balance_valid=1
+usb_online=1
+usb_start_online=1
+usb_valid=1
+battery_valid=1
+battery_temp_valid=1
+charger_temp_valid=1
+input_current_programmed_ua=1500000
+input_current_settled_ua=1000000
+apsd_status_raw=1
+apsd_result_raw=2
+aicl_status_raw=32
+soft_ilimit_bit=0
+aicl_done_bit=0
+input_transition_detected=0
+negative_balance=0
+transitions=0
+connects=0
+disconnects=0
+invalid_cycles=0
+online_min_uv=4387888
+online_max_uv=4404496
+soc_estimate_centipercent=6860
+policy_flags_raw=0x00800000
+charging_control_available=0
+hardware_validation=unverified
+usb_voltage_uv=4387888
+usb_current_ua=927605
+usb_power_uw=4070226
+battery_voltage_uv=4195984
+battery_current_ua=428161
+battery_power_uw=1796556
+battery_temp_dc=214
+charger_temp_mc=26068
+system_and_losses_uw=2273670
+=== SAFETY REPORT ===
+snapshot_id=10
+mode=shadow_read_only
+charging_control_available=0
+hardware_validation=unverified
+shadow_decision=no_inhibit_reason_detected
+flags=0x00800000
+sample_present=1
+sample_age_ms=1368
+sample_reads_ok=1
+sample_fresh=1
+protection_review=review_required
+config_alerts=0x5c
+fast_charge_timer_active=unknown
+independent_cutoff=unverified
+review_reason=watchdog_on_plugin_bit_clear
+review_reason=watchdog_bark_irq_bit_clear
+review_reason=watchdog_bite_charge_disable_bit_clear
+review_reason=timer_differs_from_reference_768_min
+battery_profile=atl_nominal_id_match
+battery_id_uv=674935
+temperature_model=nominal_ATL_10k_beta3435_unvalidated
+thermistor_mv=194
+battery_temp_dc=214
+battery_temp_valid=1
+charger_temp_mC=26068
+qg_voltage_uv=4195984
+adc_voltage_uv=4196172
+qg_current_ua=428161
+qg_current_valid=1
+soc_estimate_centipercent=6860
+input_online=1
+chg_status1_raw=3
+chg_status2_raw=8
+power_path_raw=149
+battery_temp_status_raw=0
+batif_rt_raw=0
+charger_mode_raw=153
+charger_cfg2_raw=44
+fcc_config_raw=20
+fv_config_raw=75
+jeita_enable_raw=31
+jeita_hot_comp_raw=10
+jeita_cold_comp_raw=10
+jeita_soft_hot_raw=7167
+jeita_soft_cold_raw=17607
+jeita_hard_hot_raw=5546
+jeita_hard_cold_raw=19199
+fast_charge_timer_raw=3
+charger_phase=full_on
+battery_flow=charging
+fast_charge_timer_config_minutes=1536
+wd_cfg_raw=0
+wd_timeout_raw=15
+wd_reads_ok=1
+wd_on_plugin_bit=0
+wd_bark_irq_bit=0
+wd_bite_disable_charge_bit=0
+wd_running=unknown
+wd_cutoff=unverified
+reason=jeita_threshold_codes_differ_from_stock_atl
+=== CHARGER DIAGNOSTICS ===
+snapshot_id=10
+soc_estimate_centipercent=6860
+charge_estimate_uah=3327385
+battery_adc_uv=4196172
+charger_temp_mC=26068
+input_current_programmed_ua=1500000
+input_current_settled_ua=1000000
+apsd_status_raw=1
+apsd_result_raw=2
+aicl_status_raw=32
+=== BATTERY ===
+DEVTYPE=power_supply
+POWER_SUPPLY_NAME=tabserver-battery
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Charging
+POWER_SUPPLY_VOLTAGE_NOW=4195984
+POWER_SUPPLY_CURRENT_NOW=428161
+POWER_SUPPLY_POWER_NOW=1796556
+POWER_SUPPLY_CHARGE_FULL_DESIGN=4850000
+POWER_SUPPLY_CONSTANT_CHARGE_CURRENT=1000000
+POWER_SUPPLY_CONSTANT_CHARGE_VOLTAGE=4350000
+POWER_SUPPLY_TEMP=214
+POWER_SUPPLY_TYPE=Battery
+=== USB ===
+DEVTYPE=power_supply
+POWER_SUPPLY_NAME=tabserver-usb
+POWER_SUPPLY_TYPE=USB
+POWER_SUPPLY_ONLINE=1
+POWER_SUPPLY_VOLTAGE_NOW=4387888
+POWER_SUPPLY_CURRENT_NOW=927605
+POWER_SUPPLY_POWER_NOW=4070226
+POWER_SUPPLY_INPUT_CURRENT_LIMIT=1000000
+POWER_SUPPLY_TYPE=USB
+POWER_SUPPLY_USB_TYPE=[Unknown] SDP DCP CDP
+=== SNAPSHOT CONSISTENCY TEST ===
+ID=10   age=1379ms duration=  5ms quality=valid         USB=4.070W BAT=+1.797W MATH_OK transition=0 AICL=32
+ID=11   age=1189ms duration=  5ms quality=valid         USB=4.047W BAT=+2.015W MATH_OK transition=0 AICL=32
+ID=12   age= 999ms duration=  5ms quality=valid         USB=4.024W BAT=+1.973W MATH_OK transition=0 AICL=32
+ID=13   age= 810ms duration=  5ms quality=valid         USB=3.992W BAT=+1.910W MATH_OK transition=0 AICL=32
+ID=14   age= 620ms duration=  5ms quality=valid         USB=3.980W BAT=+2.039W MATH_OK transition=0 AICL=32
+ID=15   age= 430ms duration=  5ms quality=valid         USB=4.027W BAT=+1.977W MATH_OK transition=0 AICL=32
+ID=16   age= 240ms duration=  5ms quality=valid         USB=4.033W BAT=+1.953W MATH_OK transition=0 AICL=32
+ID=17   age=  50ms duration=  7ms quality=inconsistent  USB=0.003W BAT=+1.955W MATH_OK transition=1 AICL=32
+ID=17   age=3061ms duration=  7ms quality=inconsistent  USB=0.003W BAT=+1.955W MATH_OK transition=1 AICL=32
+ID=18   age=2871ms duration=  5ms quality=transient     USB=3.952W BAT=+1.871W MATH_OK transition=1 AICL=32
+ID=19   age=2681ms duration=  5ms quality=valid         USB=3.951W BAT=+1.875W MATH_OK transition=0 AICL=32
+ID=20   age=2491ms duration=  5ms quality=valid         USB=3.942W BAT=+1.712W MATH_OK transition=0 AICL=32
+ID=21   age=2301ms duration= 11ms quality=valid         USB=3.975W BAT=+1.710W MATH_OK transition=0 AICL=32
+ID=22   age=2111ms duration=  6ms quality=valid         USB=4.024W BAT=+1.848W MATH_OK transition=0 AICL=32
+ID=23   age=1922ms duration=  5ms quality=valid         USB=3.980W BAT=+1.784W MATH_OK transition=0 AICL=32
+ID=24   age=1732ms duration=  5ms quality=valid         USB=3.929W BAT=+1.690W MATH_OK transition=0 AICL=32
+ID=25   age=1543ms duration= 11ms quality=valid         USB=3.894W BAT=+1.907W MATH_OK transition=0 AICL=32
+ID=26   age=1353ms duration=  5ms quality=valid         USB=3.920W BAT=+1.905W MATH_OK transition=0 AICL=32
+ID=27   age=1163ms duration=  5ms quality=valid         USB=3.968W BAT=+1.953W MATH_OK transition=0 AICL=32
+ID=28   age= 973ms duration=  5ms quality=valid         USB=4.001W BAT=+1.899W MATH_OK transition=0 AICL=32
+=== SNAPSHOT STATISTICS ===
+Total reads: 20
+Unique snapshots: 19
+=== FINAL TELEMETRY ===
+snapshot_version=1
+snapshot_id=29
+snapshot_timestamp_ms=8343515
+snapshot_duration_ms=5
+snapshot_age_ms=785
+sample_fresh=1
+measurement_quality=valid
+power_balance_valid=1
+usb_online=1
+usb_start_online=1
+usb_valid=1
+battery_valid=1
+battery_temp_valid=1
+charger_temp_valid=1
+input_current_programmed_ua=1500000
+input_current_settled_ua=1000000
+apsd_status_raw=1
+apsd_result_raw=2
+aicl_status_raw=32
+soft_ilimit_bit=0
+aicl_done_bit=0
+input_transition_detected=0
+negative_balance=0
+transitions=2
+connects=0
+disconnects=0
+invalid_cycles=0
+online_min_uv=4375424
+online_max_uv=5253632
+soc_estimate_centipercent=6876
+policy_flags_raw=0x00800000
+charging_control_available=0
+hardware_validation=unverified
+usb_voltage_uv=4388912
+usb_current_ua=896463
+usb_power_uw=3934497
+battery_voltage_uv=4197930
+battery_current_ua=448913
+battery_power_uw=1884505
+battery_temp_dc=214
+charger_temp_mc=25987
+system_and_losses_uw=2049992
+=== FINAL SAFETY REPORT ===
+snapshot_id=29
+mode=shadow_read_only
+charging_control_available=0
+hardware_validation=unverified
+shadow_decision=no_inhibit_reason_detected
+flags=0x00800000
+sample_present=1
+sample_age_ms=788
+sample_reads_ok=1
+sample_fresh=1
+protection_review=review_required
+config_alerts=0x5c
+fast_charge_timer_active=unknown
+independent_cutoff=unverified
+review_reason=watchdog_on_plugin_bit_clear
+review_reason=watchdog_bark_irq_bit_clear
+review_reason=watchdog_bite_charge_disable_bit_clear
+review_reason=timer_differs_from_reference_768_min
+battery_profile=atl_nominal_id_match
+battery_id_uv=675064
+temperature_model=nominal_ATL_10k_beta3435_unvalidated
+thermistor_mv=194
+battery_temp_dc=214
+battery_temp_valid=1
+charger_temp_mC=25987
+qg_voltage_uv=4197930
+adc_voltage_uv=4200063
+qg_current_ua=448913
+qg_current_valid=1
+soc_estimate_centipercent=6876
+input_online=1
+chg_status1_raw=3
+chg_status2_raw=8
+power_path_raw=149
+battery_temp_status_raw=0
+batif_rt_raw=0
+charger_mode_raw=153
+charger_cfg2_raw=44
+fcc_config_raw=20
+fv_config_raw=75
+jeita_enable_raw=31
+jeita_hot_comp_raw=10
+jeita_cold_comp_raw=10
+jeita_soft_hot_raw=7167
+jeita_soft_cold_raw=17607
+jeita_hard_hot_raw=5546
+jeita_hard_cold_raw=19199
+fast_charge_timer_raw=3
+charger_phase=full_on
+battery_flow=charging
+fast_charge_timer_config_minutes=1536
+wd_cfg_raw=0
+wd_timeout_raw=15
+wd_reads_ok=1
+wd_on_plugin_bit=0
+wd_bark_irq_bit=0
+wd_bite_disable_charge_bit=0
+wd_running=unknown
+wd_cutoff=unverified
+reason=jeita_threshold_codes_differ_from_stock_atl
